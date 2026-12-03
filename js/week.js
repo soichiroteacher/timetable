@@ -217,7 +217,13 @@ TABS.week = {
       + '<button data-act="weekMove" data-d="7">次の週 ▶</button>'
       + '<button data-act="weekToday">今週</button>'
       + '<b>'+mdLabel(view.week)+' 〜 '+mdLabel(last)+'</b>'
+      + '<span class="sep-v"></span>'
+      + '<button data-act="printWeek" title="表示している週の時間割(今の「教員」「生徒」の表)を印刷します">🖨 印刷する</button>'
+      + '<button data-act="exportWeekXlsx" title="表示している週の時間割を、教員・生徒の2つのシートにして Excel に書き出します">📤 Excel に書き出す</button>'
       + '</div>'
+      // 印刷したときだけ出す見出し(画面では隠す。css の .print-only)
+      + '<div class="print-only print-title"><b>'+esc(weekTitle(mode))+'</b>'
+      + '<span class="legend"><span class="lg w-moved">入れ替えた時間</span><span class="lg w-event">行事</span><span class="lg w-off">休み</span><span class="lg w-changed">週ごとの変更</span>'+(state.meta.flexSlots.length ? '<span class="lg w-flex">変動枠</span>' : '')+'</span></div>'
       + '<div class="toolbar"><span class="seg" id="wModeSeg">'
       + '<button data-m="teacher"'+(mode==='teacher'?' class="active"':'')+'>教員</button>'
       + '<button data-m="class"'+(mode==='class'?' class="active"':'')+'>生徒</button>'
@@ -289,6 +295,64 @@ TABS.week = {
   }
 };
 let weekGrid = null, weekSel = { r:0, c:1 };
+
+//////////////////////// 印刷と Excel(第5段階) ////////////////////////
+// 印刷の見出し・Excel のシート名に使う「2026年度 見本中学校 週時間割(生徒・1年) 5/11(月)〜5/17(日)」
+function weekTitle(mode, allGrades){
+  const who = mode==='teacher' ? '教員' : '生徒'+(allGrades ? '' : '・'+(view.classGrade ? view.classGrade+'年' : '全学年'));
+  return state.meta.fiscalYear+'年度 '+(state.meta.schoolName||'')+' 週時間割('+who+') '+mdLabel(view.week)+'〜'+mdLabel(addDays(view.week, 6));
+}
+// 「🖨 印刷する」: 画面に出している表(教員/生徒、学年の絞り込み)をそのまま印刷する。
+// 印刷のときだけ body に print-week を付け、ボタン・説明・警告を隠し、表の文字を小さくして A4 横1枚の幅に収める(css/app.css)。
+ACTIONS.printWeek = ()=>{
+  if(!state.events){ alert('行事予定がまだ読み込まれていないので、印刷できません。'); return; }
+  if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  document.querySelectorAll('.g-focused').forEach(e=>e.classList.remove('g-focused'));   // 選んでいるマスの色を印刷に出さない
+  document.body.classList.add('print-week');
+  const done = ()=>{ document.body.classList.remove('print-week'); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
+  setTimeout(done, 1000);   // afterprint が来ないブラウザのため(印刷の画面を閉じたあとに外れればよい)
+};
+// 「📤 Excel に書き出す」: 表示している週を、「生徒」(全学級)と「教員」の2つのシートにして書き出す。
+// 1行目に日付(その日の①〜⑥をまとめたマス)、2行目に①〜⑥。全学年が休みの日は「休」の1列。
+// 「生徒」のシートの下には、その週の行事と、週ごとの変更の一覧を付ける。
+ACTIONS.exportWeekXlsx = ()=>{
+  if(!state.events){ alert('行事予定がまだ読み込まれていないので、書き出せません。'); return; }
+  const w = buildWeek(view.week);
+  const cols = [];   // { date, p, hol }
+  w.dates.forEach(d=>{
+    if(!d.school) cols.push({ date:d.key, p:0, hol:true });
+    else for(let p=0; p<WEEK_PERIODS; p++) cols.push({ date:d.key, p });
+  });
+  const head1 = [null], head2 = [null], merges = [];
+  cols.forEach((c, i)=>{
+    const first = i===0 || cols[i-1].date!==c.date;
+    const d = w.dates.find(x=>x.key===c.date);
+    head1.push(first ? mdLabel(c.date)+(d.ev && d.ev.hol ? ' '+d.ev.hol : '') : null);
+    head2.push(c.hol ? '休' : CIRCLED[c.p]);
+    if(first && !c.hol) merges.push(xlsxCol(i+2)+'1:'+xlsxCol(i+2+WEEK_PERIODS-1)+'1');
+  });
+  const cellText = (rowCells, c)=> c.hol ? '' : (rowCells[c.date][c.p].text || null);
+  const classRows = [['学級', ...head1.slice(1)], [null, ...head2.slice(1)]];
+  merges.push('A1:A2');
+  w.classes.forEach(cl=> classRows.push([cl.label, ...cols.map(c=>cellText(w.byClass[cl.id], c))]));
+  const evs = w.dates.filter(d=>d.ev && (d.ev.text || d.ev.hol));
+  if(evs.length){ classRows.push([]); classRows.push(['行事']); evs.forEach(d=>classRows.push([mdLabel(d.key), [d.ev.hol, d.ev.text].filter(Boolean).join('　')])); }
+  if(w.changed.length){
+    classRows.push([]); classRows.push(['この週の変更']);
+    w.changed.forEach(x=>classRows.push([mdLabel(x.date), x.cls.label+' '+CIRCLED[x.p]+' '+(x.from||'(なし)')+' → '+(x.to||'(なし)')]));
+  }
+  const teacherRows = [['教員', ...head1.slice(1)], [null, ...head2.slice(1)]];
+  state.teachers.forEach(t=> teacherRows.push([teacherLabel(t), ...cols.map(c=>cellText(w.byTeacher[t.id], c))]));
+  const widths = first => [first, ...cols.map(c=>c.hol ? 9 : 5)];
+  const name = '週時間割_'+view.week+'の週'+(isSample ? '_見本' : '')+'.xlsx';
+  downloadXlsx(name, [
+    { name:'生徒', rows:classRows, colWidths:widths(8), headerRows:2, merges:merges.slice(), fitWidth:true, title:weekTitle('class', true) },
+    { name:'教員', rows:teacherRows, colWidths:widths(12), headerRows:2, merges:merges.slice(), fitWidth:true, title:weekTitle('teacher') },
+  ]);
+  setStatus('Excel に書き出しました(「'+name+'」)', 'saved');
+};
 function weekChangesHtml(w){
   if(!w.changed.length) return '';
   return '<h3>この週の変更('+w.changed.length+'か所)</h3><table class="grid counts"><thead><tr><th>日</th><th>学級</th><th>時間</th><th>元</th><th>変更後</th></tr></thead><tbody>'

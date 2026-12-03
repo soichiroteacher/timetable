@@ -52,9 +52,16 @@ function xlsxSheet(sh){
     return '<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t>'+xlsxEsc(v)+'</t></is></c>';
   }).join('')+'</row>').join('');
   const cols = sh.colWidths ? '<cols>'+sh.colWidths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols>' : '';
+  // merges: ['B1:G1', …] 結合するマス / fitWidth: 印刷を用紙の横幅に合わせる / title: 印刷したときの各ページの上の見出し
+  const merges = sh.merges && sh.merges.length ? '<mergeCells count="'+sh.merges.length+'">'+sh.merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>' : '';
+  const sheetPr = sh.fitWidth ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '';
+  const setup = '<pageMargins left="0.4" right="0.4" top="0.6" bottom="0.4" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape"'+(sh.fitWidth ? ' fitToWidth="1" fitToHeight="0"' : '')+'/>'
+    + (sh.title ? '<headerFooter><oddHeader>&amp;L'+xlsxEsc(sh.title)+'</oddHeader></headerFooter>' : '');
   const pane = hr ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="'+hr+'" topLeftCell="A'+(hr+1)+'" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : '';
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-    + pane + cols + '<sheetData>'+rows+'</sheetData><pageSetup paperSize="8" orientation="landscape"/></worksheet>';
+    + (sh.merges || sh.fitWidth || sh.title ? sheetPr + pane + cols + '<sheetData>'+rows+'</sheetData>' + merges + setup
+       : pane + cols + '<sheetData>'+rows+'</sheetData><pageSetup paperSize="8" orientation="landscape"/>')   // 基本時間割の書き出しは今までどおり(A3 横)
+    + '</worksheet>';
 }
 function buildXlsx(sheets){
   const safe = sheets.map((sh,i)=>({ ...sh, name: (String(sh.name||('Sheet'+(i+1))).replace(/[\[\]:*?\/\\]/g,'').slice(0,31)) || ('Sheet'+(i+1)) }));

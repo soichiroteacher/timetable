@@ -167,3 +167,24 @@ table.hours .h-extra{ color:var(--sub); }
 .folder-notice{ background:#fff7e0; border-bottom:1px solid #e3c770; padding:8px 14px; font-size:15px; }
 .folder-notice button{ margin-left:6px; }
 @media print{ .folder-notice{ display:none !important; } }
+/* ===== 週時間割の印刷(「🖨 印刷する」。js/week.js の printWeek が body に print-week を付ける) ===== */
+.print-only{ display:none; }
+@media print{
+  @page{ size:A4 landscape; margin:8mm; }
+  body.print-week{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }   /* 休み・行事などの色も印刷する */
+  body.print-week header.top, body.print-week nav.tabs, body.print-week .toolbar, body.print-week details.howto,
+  body.print-week .warn-box, body.print-week .info-box, body.print-week p.hint, body.print-week .g-editor,
+  body.print-week .top-scroll, body.print-week #guide, body.print-week .overlay{ display:none !important; }
+  body.print-week main{ padding:0 !important; }
+  body.print-week .print-only{ display:block; }
+  body.print-week .print-title{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; font-size:13px; margin:0 0 4px; }
+  /* 列の幅は em で決めているので、文字を小さくすると表全体が縮み、A4 横の幅に収まる */
+  body.print-week table.g-table{ font-size:9px; }   /* 土曜授業がある週(6日分)でも A4 横に収まる大きさ */
+  body.print-week .g-table th, body.print-week .g-table td{ height:18px; }
+  body.print-week .g-table thead tr.g-head2 th{ top:auto; }
+  body.print-week .g-table td.k-duty, body.print-week .g-table td.w-off, body.print-week .g-table td.w-none{ font-size:8.5px; }
+  body.print-week .g-table td.g-cell{ text-overflow:clip; }
+  body.print-week .g-table tr{ break-inside:avoid; }
+  body.print-week ul.week-events{ font-size:11px; padding:3px 10px 3px 24px; margin:6px 0; }
+  body.print-week h3, body.print-week table.counts{ font-size:11px; }
+}
