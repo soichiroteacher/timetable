@@ -63,6 +63,43 @@ function computeNationalHolidays(year, overrides){
   return h;
 }
 
+//////////////////////// 行事予定アプリの「教科」と「授業の記号」 ////////////////////////
+// 2026-12-10 から、行事予定アプリでは、教科の一覧(subjects)と、①〜⑥に入れる記号の数え方(periodCodes)を
+// 設定タブで決められるようになった。時間割も、読み込んだ行事予定のファイルにあれば、その決まりで読む。
+// (無い古いファイルのときは、下の EVENTS_DEFAULT_CODES と CONFIG の教科を使う。行事予定アプリの初期値と同じ)
+//   kind: 'lesson'(授業。「1」〜「9」は基本時間割の何時間目か、ほかの記号は教科の決まっていない授業)
+//         'subject'(subject の教科の授業) / 'event'(行事) / 'absent'(欠時) / 'none'・''(数えない)
+const EVENTS_DEFAULT_CODES = [
+  { code:'道', kind:'subject', subject:'道徳' }, { code:'総', kind:'subject', subject:'総合' },
+  { code:'学', kind:'subject', subject:'特別活動' }, { code:'音', kind:'subject', subject:'音楽' },
+  { code:'欠', kind:'absent' }, { code:'●', kind:'lesson', label:'特別時間割' }, { code:'○', kind:'lesson', label:'学年時間割' },
+  { code:'行', kind:'event' }, { code:'弁', kind:'none' },
+];
+// 記号の決まりを返す { kind, subject, label }。表にない記号は、行事予定アプリと同じく「授業」として数える
+function eventCodeInfo(code){
+  const list = (state.events && Array.isArray(state.events.periodCodes)) ? state.events.periodCodes : EVENTS_DEFAULT_CODES;
+  const p = list.find(x=>x.code===code);
+  if(!p) return { kind:'lesson', subject:'', label:'' };
+  return { kind:p.kind || 'none', subject:p.subject || '', label:p.label || '' };
+}
+// 必要時数と比べる教科の名前(行事予定のファイルの教科の一覧。無ければ CONFIG.requiredSubjects)
+function requiredSubjectList(){
+  const s = state.events && state.events.subjects;
+  return Array.isArray(s) && s.length ? s.map(x=>x.name) : CONFIG.requiredSubjects;
+}
+// 時数の表の見出しに使う短い名前
+function requiredShortOf(name){
+  if(CONFIG.requiredShort[name]) return CONFIG.requiredShort[name];
+  const s = state.events && Array.isArray(state.events.subjects) && state.events.subjects.find(x=>x.name===name);
+  return (s && s.short) || name;
+}
+// 担任の先生が受け持つ教科か(道徳・総合・特別活動など。行事予定アプリで区分を「その他」にした教科)
+function isHomeroomSubject(name){
+  const s = state.events && Array.isArray(state.events.subjects) && state.events.subjects.find(x=>x.name===name);
+  if(s) return s.kind==='その他';
+  return ['道徳','総合','特別活動'].includes(name);
+}
+
 //////////////////////// 行事予定のファイルを写す ////////////////////////
 // 戻り値は state.events に入れる形:
 // { fileName, importedAt, fiscalYear, schoolName, classCounts:{1:3,...}, requiredHours:{1:{国語:140,...}}(ファイルにあれば),
@@ -79,6 +116,18 @@ function convertEventsFile(o, fileName, grades){
   const manual = o.manualDayFlags || {};
   const out = { fileName, importedAt:new Date().toISOString(), fiscalYear:fy, schoolName:String(o.meta.schoolName||''), classCounts:{}, days:{} };
   if(o.classCounts) Object.keys(o.classCounts).forEach(k=>{ const g = Number(k.replace('g','')); if(g) out.classCounts[g] = Number(o.classCounts[k])||0; });
+  // 教科の一覧と授業の記号の表(2026-12-10 からの行事予定のファイルにある)。無ければ入れない(古い決まりで読む)
+  if(Array.isArray(o.subjects) && o.subjects.some(x=>x && typeof x.name==='string' && x.name.trim())){
+    out.subjects = o.subjects.filter(x=>x && typeof x.name==='string' && x.name.trim()).map(x=>({
+      name:x.name.trim(), kind: x.kind==='その他' ? 'その他' : '教科',
+      short: Array.isArray(x.aliases) && x.aliases.length ? String(x.aliases[0]) : '' }));
+  }
+  if(Array.isArray(o.periodCodes)){
+    out.periodCodes = o.periodCodes.filter(p=>p && String(p.code||'').trim()).map(p=>({
+      code:String(p.code).trim(), kind: typeof p.kind==='string' ? p.kind : 'lesson',
+      subject: typeof p.subject==='string' ? p.subject : '', label: typeof p.label==='string' ? p.label : '' }));
+  }
+  const reqSubs = out.subjects ? out.subjects.map(x=>x.name) : CONFIG.requiredSubjects;
   // 必要時数(行事予定アプリの設定タブの値)。無ければ、時数のタブで標準時数(CONFIG.defaultRequiredHours)を使う
   if(o.requiredHours && typeof o.requiredHours==='object'){
     out.requiredHours = {};
@@ -86,7 +135,7 @@ function convertEventsFile(o, fileName, grades){
       const g = Number(k.replace('g','')), src = o.requiredHours[k];
       if(!g || !src) return;
       out.requiredHours[g] = {};
-      CONFIG.requiredSubjects.forEach(sub=>{ if(typeof src[sub]==='number') out.requiredHours[g][sub] = src[sub]; });
+      reqSubs.forEach(sub=>{ if(typeof src[sub]==='number') out.requiredHours[g][sub] = src[sub]; });
     });
   }
   for(let k = fiscalStart(fy); k <= fiscalEnd(fy); k = addDays(k, 1)){

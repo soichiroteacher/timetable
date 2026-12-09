@@ -1,17 +1,16 @@
 'use strict';
 // 「週時間割」タブ: 行事予定(state.events)の①〜⑥と、基本時間割(教員の時間割)から、選んだ週の時間割を作る。
 //
-// 行事予定の①〜⑥の読み方(行事予定アプリの実績タブと同じ):
+// 行事予定の①〜⑥の読み方(行事予定アプリの設定タブ「授業の記号」の表に合わせる。js/events.js の eventCodeInfo):
 //   「1」〜「6」 … 基本時間割の、同じ曜日の何時間目の授業をするか(例: 月曜の③に「2」→ 月曜2時間目の授業)
-//   「道」「総」「学」 … その学級の道徳・総合・学活(担任の先生が受け持つ)
-//   「音」 … 音楽(学年での合唱練習など。受け持つ先生は決めない)
-//   「●」 … 授業はあるが、どの教科かは決まっていない
-//   「行」 … 行事 / 「欠」「弁」・空欄 … 授業なし
+//   「教科として数える」記号(初期値は「道」「総」「学」「音」) … その教科。区分が「その他」の教科(道徳・総合・特別活動)は担任の先生が受け持つ。
+//       音楽など、区分が「教科」のものは受け持つ先生を決めない(学年での合唱練習など)
+//   「授業」の記号(「●」「○」、表にない記号) … 授業はあるが、どの教科かは決まっていない
+//   「行事」の記号(「行」) … 行事 / 「欠時」「数えない」の記号・空欄 … 授業なし
 // 登校日なのに①〜⑥がすべて空欄の日も、授業なしとして扱う(2026-09-30 ユーザーの判断。行事予定アプリの実績タブと同じ)。お知らせだけ出す。
 // 基本時間割にない時間の番号(土曜の「1」、5時限の金曜の「6」など)は、マスを空けて警告を出す(2026-09-30 ユーザーの判断)。
 
 const WEEK_PERIODS = 6;   // 行事予定アプリの①〜⑥に合わせる
-const EVENT_CODE_SUBJECT = { '道':'道徳', '総':'総合', '学':'特別活動', '音':'音楽' };
 
 // その週の日(月〜金は必ず出す。土・日は、どれかの学年が登校日のときだけ出す)
 function weekDates(monday){
@@ -59,7 +58,8 @@ function buildWeek(monday){
         let puts = [];   // この授業を受け持つ先生(変更があれば変更のほうを使う)
         let code = codes[p] || '';
         let cell = { text:'', title:'', cls:'', teacherIds:[], subs:[], kind:'none' };   // subs: 時数に数える教科、kind: lesson|tbd(教科未定)|event(行事)|flexEmpty(中身の決まっていない変動枠)|none
-        if(/^[1-9]$/.test(code)){
+        const info = code ? eventCodeInfo(code) : null;
+        if(/^[1-9]$/.test(code) && info.kind==='lesson'){
           const sk = d.wd+'-'+code;
           if(!slotKeys.has(sk)){
             cell.cls += ' g-warn';   // 基本時間割にない時間(土曜授業など)は空けておき、警告を出す
@@ -84,19 +84,19 @@ function buildWeek(monday){
             b.entries.forEach(e=>puts.push([e.teacherId, { cid:c.id, origin:sk, subject:e.subject }]));
             }
           }
-        } else if(EVENT_CODE_SUBJECT[code]){
-          const sub = EVENT_CODE_SUBJECT[code];
+        } else if(info && info.kind==='subject' && info.subject){
+          const sub = info.subject;
           cell.text = subjectShort(sub); cell.cls += ' k-hr w-moved';
           cell.subs = [sub]; cell.kind = 'lesson';
-          if(code!=='音' && hrTeacher[c.id]){
+          if(isHomeroomSubject(sub) && hrTeacher[c.id]){
             cell.teacherIds = [hrTeacher[c.id]];
             puts.push([hrTeacher[c.id], { cid:c.id, origin:'hr:'+c.id, subject:sub }]);
           }
           cell.title = sub + (cell.teacherIds.length ? '\n'+tname(cell.teacherIds[0]) : '');
-        } else if(code==='●'){
-          cell.text = '●'; cell.title = '授業(教科はまだ決まっていません)'; cell.kind = 'tbd'; cell.cls += ' w-moved';
-        } else if(code==='行'){
-          cell.text = '行'; cell.title = '行事'; cell.kind = 'event'; cell.cls += ' w-event';
+        } else if(info && (info.kind==='lesson' || info.kind==='subject')){
+          cell.text = code; cell.title = '授業(教科はまだ決まっていません)'+(info.label ? '\n'+info.label : ''); cell.kind = 'tbd'; cell.cls += ' w-moved';
+        } else if(info && info.kind==='event'){
+          cell.text = code; cell.title = '行事'+(info.label ? '\n'+info.label : ''); cell.kind = 'event'; cell.cls += ' w-event';
         } else if(code){
           cell.text = code; cell.title = '授業なし('+code+')'; cell.cls += ' w-none';
         } else {
@@ -464,7 +464,7 @@ function proposeFlex(from){
   buildTimetable().classes.forEach(c=>{
     const req = requiredHoursOf(c.grade), b = t.byClass[c.id];
     deficit[c.id] = {};
-    CONFIG.requiredSubjects.forEach(s=>{ deficit[c.id][s] = req[s] - (b.actual[s]||0) - (b.plan[s]||0); });
+    requiredSubjectList().forEach(s=>{ deficit[c.id][s] = req[s] - (b.actual[s]||0) - (b.plan[s]||0); });
   });
   const cands = state.subjects.filter(s=>s.name && !FLEX_EXCLUDE.includes(s.name));
   let placed = 0, unplaced = 0;
@@ -511,7 +511,7 @@ ACTIONS.proposeFlex = ()=>{
   const t = tallyHours(from), grades = [...new Set(state.meta.flexSlots.map(x=>x.grade))], short = [];
   buildTimetable().classes.filter(c=>grades.includes(c.grade)).forEach(c=>{
     const req = requiredHoursOf(c.grade), b = t.byClass[c.id];
-    const list = CONFIG.requiredSubjects.map(s=>[s, req[s] - (b.actual[s]||0) - (b.plan[s]||0)]).filter(x=>x[1]>0).map(x=>(CONFIG.requiredShort[x[0]]||x[0])+' −'+fmtHours(x[1]));
+    const list = requiredSubjectList().map(s=>[s, req[s] - (b.actual[s]||0) - (b.plan[s]||0)]).filter(x=>x[1]>0).map(x=>requiredShortOf(x[0])+' −'+fmtHours(x[1]));
     if(list.length) short.push(c.label+': '+list.join('、'));
   });
   alert('変動枠の案を作りました('+r.placed+'コマ)。'+(r.unplaced ? '\n先生の空きがなく、決められなかったコマが '+r.unplaced+'コマあります(「変」のまま残っています。手で入れてください)。' : '')

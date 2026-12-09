@@ -17,7 +17,7 @@ function requiredHoursOf(grade){
   const ev = state.events && state.events.requiredHours && state.events.requiredHours[grade];
   const def = CONFIG.defaultRequiredHours[grade] || {};
   const out = {};
-  CONFIG.requiredSubjects.forEach(s=>{ out[s] = ev && typeof ev[s]==='number' ? ev[s] : (def[s] || 0); });
+  requiredSubjectList().forEach(s=>{ out[s] = ev && typeof ev[s]==='number' ? ev[s] : (def[s] || 0); });
   return out;
 }
 
@@ -48,7 +48,7 @@ function tallyHours(until){
           const share = 1 / cell.subs.length;
           cell.subs.forEach(sub=>{
             add(bc.detail[which], sub, share);
-            requiredParts(sub).forEach(([rs, wgt])=> add(bc[which], CONFIG.requiredSubjects.includes(rs) ? rs : 'その他', share*wgt));
+            requiredParts(sub).forEach(([rs, wgt])=> add(bc[which], requiredSubjectList().includes(rs) ? rs : 'その他', share*wgt));
           });
         });
       });
@@ -97,7 +97,7 @@ TABS.hours = {
       + '<div class="scroll-x" id="hTable">'+hoursTableHtml(t, mode)+'</div>'
       + '<p class="hint">必要時数は'+(state.events.requiredHours ? '、行事予定アプリの設定の値です(直すときは行事予定アプリで直し、読み込み直してください)。' : '、学習指導要領の標準時数です(行事予定のファイルに必要時数がなかったため)。')
       + '技術と家庭は「技家」にまとめて比べます(マスにマウスを乗せると、別々の時数が出ます)。1コマに技術と家庭が入っているときは、それぞれ 0.5 と数えます。'
-      + '「未定」は行事予定の①〜⑥の「●」(教科が決まっていない授業)、「行事」は「行」のコマの数です。「変動(未定)」は、中身をまだ決めていない変動枠のコマの数です(週時間割の「変動枠の案を作る」で決まります)。</p>';
+      + '「未定」は行事予定の①〜⑥の「●」「○」など(教科が決まっていない授業)、「行事」は「行」のコマの数です(記号の数え方は、行事予定アプリの設定タブ「授業の記号」に合わせます)。「変動(未定)」は、中身をまだ決めていない変動枠のコマの数です(週時間割の「変動枠の案を作る」で決まります)。</p>';
     el.querySelectorAll('#hModeSeg button').forEach(b=>b.addEventListener('click', ()=>{ view.hoursMode = b.dataset.m; savePref(); renderAll(); }));
     el.querySelectorAll('#hGradeSeg button').forEach(b=>b.addEventListener('click', ()=>{ view.classGrade = Number(b.dataset.g); savePref(); renderAll(); }));
     $('hDate').addEventListener('change', e=>{ if(e.target.value){ view.hoursDate = e.target.value; savePref(); renderAll(); } });
@@ -113,11 +113,11 @@ function hoursNotesHtml(t){
   return items.length ? '<div class="info-box"><ul>'+items.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>' : '';
 }
 function hoursTableHtml(t, mode){
-  const subs = CONFIG.requiredSubjects;
+  const subs = requiredSubjectList();
   const extra = ['その他', '未定', '変動(未定)', '行事'].filter(k=>Object.values(t.byClass).some(b=>b.actual[k] || b.plan[k]));
   const classes = buildTimetable().classes.filter(c=>!view.classGrade || c.grade===view.classGrade);
   let html = '<table class="grid counts hours"><thead><tr><th>学級</th>'
-    + subs.map(s=>'<th title="'+esc(s)+'">'+esc(CONFIG.requiredShort[s]||s)+'</th>').join('')
+    + subs.map(s=>'<th title="'+esc(s)+'">'+esc(requiredShortOf(s))+'</th>').join('')
     + '<th>合計</th>' + extra.map(k=>'<th class="h-extra">'+esc(k)+'</th>').join('') + '</tr></thead><tbody>';
   let lastGrade = null;
   classes.forEach(c=>{
