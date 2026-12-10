@@ -63,6 +63,8 @@ function emptyState(fy){
     changes: {},
     // 変動枠の中身(自動で作った案)。{ 'YYYY-MM-DD': { '1-2': { 5:'英' } } } 形は changes と同じ。changes に同じマスがあれば、そちらが優先
     flex: {},
+    // 時間割を自動で組むための担当表・条件・案(js/build.js の emptyBuild に形の説明)。2026-12-10 追加
+    build: emptyBuild(),
     editLock: { active:false, since:null, by:'', session:'' },
     // 編集の記録(誰が・いつ編集したかだけ)。[{ by, start, end }] 新しいものが先頭、200件まで
     editLog: [],
@@ -90,6 +92,7 @@ function normalizeState(o){
   if(o.changes && typeof o.changes==='object') s.changes = o.changes;
   if(o.flex && typeof o.flex==='object') s.flex = o.flex;
   s.meta.flexSlots = (Array.isArray(s.meta.flexSlots) ? s.meta.flexSlots : []).filter(x=>x && x.grade && /^\d-\d+$/.test(x.key)).map(x=>({ grade:Number(x.grade), key:String(x.key) }));
+  s.build = normalizeBuild(o.build);   // 古いファイルには無いので、空の担当表にする
   if(o.editLock) s.editLock = o.editLock;
   s.editLog = (Array.isArray(o.editLog) ? o.editLog : []).filter(x=>x && x.start).map(x=>({ by:String(x.by||''), start:String(x.start), end:String(x.end||x.start) })).slice(0, 200);
   s.formatVersion = FORMAT_VERSION;

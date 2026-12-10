@@ -188,3 +188,11 @@ table.hours .h-extra{ color:var(--sub); }
   body.print-week ul.week-events{ font-size:11px; padding:3px 10px 3px 24px; margin:6px 0; }
   body.print-week h3, body.print-week table.counts{ font-size:11px; }
 }
+
+/* 時間割を組む(js/build.js) */
+table.lessons td{ padding:2px 4px; }
+table.lessons select{ max-width:9em; }
+table.proposal td{ min-width:3.2em; white-space:nowrap; cursor:pointer; }
+table.proposal td.pinned{ outline:3px solid var(--accent); outline-offset:-3px; font-weight:bold; }
+table.proposal td.g-err{ background:#fde2e2; }
+table.proposal td.k-duty{ color:#888; font-size:12px; cursor:default; }

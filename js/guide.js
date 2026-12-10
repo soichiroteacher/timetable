@@ -6,7 +6,7 @@ const GUIDE_STEPS = [
   { sel:'header.top', title:'上の帯',
     text:'今開いているデータの年度と学校名が出ます。見本を開いているときは「見本・保存されません」と出ます。右側に「編集する」「保存」「ファイルを開く(見るだけ)」「新規作成」「編集の記録」のボタンがあります。ふだんは、データのフォルダの一番新しい年度のファイルが自動で開きます。バックアップや古い年度のファイルを見たいときは「ファイルを開く(見るだけ)」を使います(見るだけで、直せません)。' },
   { sel:'nav.tabs', title:'画面の切り替え',
-    text:'「基本時間割」「週時間割」「時数」「設定」の4つの画面があります。ここを押して切り替えます。' },
+    text:'「基本時間割」「時間割を組む」「週時間割」「時数」「設定」の5つの画面があります。ここを押して切り替えます。' },
   { tab:'base', mode:'teacher', sel:'#baseSeg', title:'「教員」と「生徒」の切り替え',
     text:'基本時間割の画面では、ここで「教員」(先生ごとの時間割。ここに入力します)と「生徒」(学級ごとの時間割。自動でできます)を切り替えます。'},
   { tab:'base', mode:'teacher', sel:'#tGrid', title:'基本時間割の「教員」(ここに入力します)',
@@ -23,6 +23,12 @@ const GUIDE_STEPS = [
     text:'「教員」の表から、学級ごとの時間割が自動でできます。マスにマウスを乗せると、授業をする先生の名前が出ます。直すときは「基本時間割」の「教員」で直します。' },
   { tab:'base', mode:'class', sel:'#cCounts', title:'1週間のコマ数',
     text:'学級ごとに、教科ごとの1週間のコマ数を数えています。合計が1週間の時限の数より少ないときは、授業の入っていないコマがあります。' },
+  { tab:'build', step:'lessons', sel:'#bStepSeg', title:'時間割を組む',
+    text:'担当表と条件から、基本時間割の案を自動で作ります。①担当表 → ②入れない時間 → ③教室と決まり → ④組む、の順に進みます。ボタンを押して手順を切り替えます(直すときは「編集する」を押してから。見本でも試せます)。'},
+  { tab:'build', step:'lessons', sel:'[data-act="buildFromBase"]', title:'① 担当表を作る',
+    text:'「今の基本時間割から担当表を作る」で、今の基本時間割の授業から、どの先生がどの学級に何を週何時間するかの表を作ります。表の中で、時数・2時間続き・教室・学年でそろえる(道徳・学活・総合など)を直せます。'},
+  { tab:'build', step:'solve', sel:'[data-act="buildRun"]', title:'④ 自動で組む',
+    text:'「▶ 自動で組む」で、先生・学級・特別教室が重ならない案を作ります(最大20秒ほど。押すたびに違う案)。案のマスをクリックするとそのコマを固定し、もう一度組むと残りだけを組み直します。よければ「この案を基本時間割にする」を押します(先に今のファイルをバックアップに控えます)。'},
   { tab:'week', sel:'[data-act="importEvents"]', title:'週時間割: 行事予定を読み込む',
     text:'「📥 行事予定を読み込む」で、行事予定アプリのフォルダから同じ年度の「行事予定_〇年度.js」を読み込むと(フォルダを選ぶ必要はありません。読めないときはファイルを選びます)、その①〜⑥に合わせて週ごとの時間割ができます(行事予定のファイルは書き換えません)。見本では、見本の行事予定を読み込んだ状態になっています。'},
   { tab:'week', sel:'#wNav', title:'週を選ぶ',
@@ -52,7 +58,7 @@ function endGuide(){ guideIdx = -1; $('guide').hidden = true; }
 function showGuideStep(){
   const st = GUIDE_STEPS[guideIdx];
   if(!st){ endGuide(); return; }
-  if(st.tab && (view.tab!==st.tab || (st.mode && view.baseMode!==st.mode))){ view.tab = st.tab; if(st.mode) view.baseMode = st.mode; savePref(); renderAll(); }
+  if(st.tab && (view.tab!==st.tab || (st.mode && view.baseMode!==st.mode) || (st.step && view.buildStep!==st.step))){ view.tab = st.tab; if(st.mode) view.baseMode = st.mode; if(st.step) view.buildStep = st.step; savePref(); renderAll(); }
   const el = document.querySelector(st.sel);
   $('guide').hidden = false;
   $('gTitle').textContent = (guideIdx+1)+' / '+GUIDE_STEPS.length+'　'+st.title;
