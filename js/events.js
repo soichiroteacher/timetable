@@ -120,7 +120,8 @@ function convertEventsFile(o, fileName, grades){
   if(Array.isArray(o.subjects) && o.subjects.some(x=>x && typeof x.name==='string' && x.name.trim())){
     out.subjects = o.subjects.filter(x=>x && typeof x.name==='string' && x.name.trim()).map(x=>({
       name:x.name.trim(), kind: x.kind==='その他' ? 'その他' : '教科',
-      short: Array.isArray(x.aliases) && x.aliases.length ? String(x.aliases[0]) : '' }));
+      short: Array.isArray(x.aliases) && x.aliases.length ? String(x.aliases[0]) : '',
+      aliases: Array.isArray(x.aliases) ? x.aliases.map(a=>String(a).normalize('NFKC').trim()).filter(Boolean) : [] }));
   }
   if(Array.isArray(o.periodCodes)){
     out.periodCodes = o.periodCodes.filter(p=>p && String(p.code||'').trim()).map(p=>({

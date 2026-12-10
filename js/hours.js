@@ -10,12 +10,50 @@
 
 // 教科名を必要時数の教科名に読み替え、重み付きで返す [[教科, 重み]]
 function requiredParts(sub){
-  if(sub==='総/学') return [['総合', 0.5], ['特別活動', 0.5]];
-  return [[CONFIG.requiredSubjectOf[sub] || sub, 1]];
+  if(sub==='総/学') return [[requiredNameOf('総合'), 0.5], [requiredNameOf('特別活動'), 0.5]];
+  return [[requiredNameOf(sub), 1]];
+}
+// この時間割の教科名 → 必要時数の教科名(行事予定アプリの教科の一覧の名前)。
+// 教科が変わっても(学習指導要領の改訂で教科が分かれる・増える・名前が変わるなど)、プログラムを直さずに合うように、次の順で探す:
+//   1. 同じ名前 2. CONFIG.requiredSubjectOf(技術・家庭 → 技術家庭) 3. 行事予定の教科の「短い書き方」(aliases)に、名前か短い名前がある
+//   4. 名前を含む教科(「技術」→「技術家庭」)。見つからなければそのまま返す(時数では「その他」に入る)
+let requiredNameMemo = { key:null, map:new Map() };
+function requiredNameOf(sub){
+  const list = requiredSubjectList();
+  const memoKey = list.join('|')+'#'+state.subjects.map(x=>x.name+':'+x.short).join('|');
+  if(requiredNameMemo.key!==memoKey) requiredNameMemo = { key:memoKey, map:new Map() };
+  if(requiredNameMemo.map.has(sub)) return requiredNameMemo.map.get(sub);
+  let hit = '';
+  if(list.includes(sub)) hit = sub;
+  if(!hit && CONFIG.requiredSubjectOf[sub] && list.includes(CONFIG.requiredSubjectOf[sub])) hit = CONFIG.requiredSubjectOf[sub];
+  if(!hit){
+    const own = state.subjects.find(x=>x.name===sub);
+    const words = [sub, own && own.short].filter(Boolean).map(w=>String(w).normalize('NFKC').trim());
+    const evSubs = (state.events && Array.isArray(state.events.subjects)) ? state.events.subjects : [];
+    const e = evSubs.find(x=>(x.aliases||[]).some(a=>words.includes(a)) || (x.short && words.includes(x.short)));
+    if(e) hit = e.name;
+  }
+  if(!hit && sub.length>=2){ const c = list.filter(n=>n.includes(sub)); if(c.length===1) hit = c[0]; }
+  requiredNameMemo.map.set(sub, hit || sub);
+  return hit || sub;
+}
+// 教科の食い違いのお知らせ(時数の画面に出す)。
+//   ・この時間割の教科のうち、必要時数のどの教科にも当たらないもの(「その他」に数える)
+//   ・行事予定の教科(区分「教科」)のうち、この時間割のどの教科も当たらないもの(新しくできた教科など)
+function subjectMismatchNotes(){
+  const list = requiredSubjectList(), out = [];
+  const used = new Set(), mapped = new Set();
+  state.subjects.forEach(s=>{ const r = requiredNameOf(s.name); if(list.includes(r)) mapped.add(r); else used.add(s.name); });
+  ['総合','特別活動','道徳'].forEach(n=>{ const r = requiredNameOf(n); if(list.includes(r)) mapped.add(r); });
+  if(used.size) out.push('時間割の教科「'+[...used].join('」「')+'」は、行事予定の教科の一覧にないので、時数では「その他」に数えています。行事予定アプリの教科の名前か短い書き方に合わせると、その教科として数えます。');
+  const evSubs = (state.events && Array.isArray(state.events.subjects)) ? state.events.subjects : [];
+  const missing = evSubs.filter(x=>x.kind==='教科' && !mapped.has(x.name)).map(x=>x.name);
+  if(missing.length) out.push('行事予定の教科「'+missing.join('」「')+'」に当たる教科が、この時間割の「設定」の教科にありません。授業があるときは、「設定」で同じ名前の教科を足してください。');
+  return out;
 }
 function requiredHoursOf(grade){
   const ev = state.events && state.events.requiredHours && state.events.requiredHours[grade];
-  const def = CONFIG.defaultRequiredHours[grade] || {};
+  const def = CONFIG.defaultRequiredHours[grade] || {};   // 行事予定のファイルに必要時数がないときの値
   const out = {};
   requiredSubjectList().forEach(s=>{ out[s] = ev && typeof ev[s]==='number' ? ev[s] : (def[s] || 0); });
   return out;
@@ -96,7 +134,9 @@ TABS.hours = {
       + hoursNotesHtml(t)
       + '<div class="scroll-x" id="hTable">'+hoursTableHtml(t, mode)+'</div>'
       + '<p class="hint">必要時数は'+(state.events.requiredHours ? '、行事予定アプリの設定の値です(直すときは行事予定アプリで直し、読み込み直してください)。' : '、学習指導要領の標準時数です(行事予定のファイルに必要時数がなかったため)。')
-      + '技術と家庭は「技家」にまとめて比べます(マスにマウスを乗せると、別々の時数が出ます)。1コマに技術と家庭が入っているときは、それぞれ 0.5 と数えます。'
+      + '教科は、行事予定アプリの設定タブ「教科と標準時数」の教科の一覧で比べます(教科が増えたり分かれたりしたら、行事予定アプリで直して読み込み直してください)。'
+      + (requiredNameOf('技術')!=='技術' && requiredNameOf('技術')===requiredNameOf('家庭') ? '技術と家庭は「'+requiredShortOf(requiredNameOf('技術'))+'」にまとめて比べます(マスにマウスを乗せると、別々の時数が出ます)。' : '')
+      + '1コマに2つの教科(技術と家庭など)が入っているときは、それぞれ 0.5 と数えます。'
       + '「未定」は行事予定の①〜⑥の「●」「○」など(教科が決まっていない授業)、「行事」は「行」のコマの数です(記号の数え方は、行事予定アプリの設定タブ「授業の記号」に合わせます)。「変動(未定)」は、中身をまだ決めていない変動枠のコマの数です(週時間割の「変動枠の案を作る」で決まります)。</p>';
     el.querySelectorAll('#hModeSeg button').forEach(b=>b.addEventListener('click', ()=>{ view.hoursMode = b.dataset.m; savePref(); renderAll(); }));
     el.querySelectorAll('#hGradeSeg button').forEach(b=>b.addEventListener('click', ()=>{ view.classGrade = Number(b.dataset.g); savePref(); renderAll(); }));
@@ -107,7 +147,7 @@ ACTIONS.hoursToday = ()=>{ view.hoursDate = defaultHoursDate(); savePref(); rend
 
 function fmtHours(n){ if(!n) return '0'; return Number.isInteger(n) ? String(n) : n.toFixed(1); }
 function hoursNotesHtml(t){
-  const items = [];
+  const items = subjectMismatchNotes();
   if(t.blankDays.length) items.push('行事予定の①〜⑥が入っていない登校日が '+t.blankDays.length+'日あります(授業なしとして数えています): '+t.blankDays.slice(0,10).map(mdLabel).join('、')+(t.blankDays.length>10?' …ほか':''));
   if(t.warnDays.length) items.push('行事予定の①〜⑥に、基本の時間割にない時間の番号(土曜授業など)が入っている日が '+t.warnDays.length+'日あります(その時間は数えていません): '+t.warnDays.slice(0,10).map(mdLabel).join('、')+(t.warnDays.length>10?' …ほか':''));
   return items.length ? '<div class="info-box"><ul>'+items.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>' : '';
