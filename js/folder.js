@@ -284,7 +284,9 @@ async function createNextYear(){
 function renderFolderNotice(){
   const el = $('folderNotice');
   let html = '';
-  if(state && viewOnly){
+  if(isSample){
+    html = '<b>見本を表示しています。</b>入力しても保存されず、いつものデータは変わりません。 <button data-act="endSample">見本を終わる</button>';
+  } else if(state && viewOnly){
     html = '<b>見るだけで開いています(「'+esc(viewOnly.name)+'」)。</b>このファイルは直せません。';
     if(viewOnly.migrate){
       html += '<br>データのフォルダに「'+esc(mainFileName(state.meta.fiscalYear))+'」がありません。今見ているのは、フォルダの中で一番新しいファイルです。この名前で保存し直すと、次からは自動で開き、編集できます。'

@@ -72,7 +72,6 @@ details.howto summary{ cursor:pointer; color:var(--accent); }
 details.howto ul{ margin:6px 0; padding-left:22px; }
 .legend{ display:inline-flex; gap:6px; font-size:13px; }
 .legend .lg{ padding:1px 8px; border:1px solid var(--line); }
-.load-list{ display:flex; flex-wrap:wrap; gap:2px; }
 
 /* ===== ふつうの表 ===== */
 table.grid{ border-collapse:collapse; background:#fff; }
@@ -149,10 +148,14 @@ ul.week-events{ margin:0 0 10px; padding:6px 14px 6px 28px; background:var(--bg-
 /* ===== 時数 ===== */
 table.hours td.c{ min-width:3.4em; }
 table.hours td.h-short, .h-short{ background:var(--warn-soft); color:var(--warn); font-weight:bold; }
-table.hours td.h-ok, .h-ok{ background:#eef7ee; }
-table.hours .h-diff{ display:block; font-size:11px; font-weight:normal; }
-table.hours tr.h-req th, table.hours tr.h-req td{ background:#eef2f6; color:#555; font-size:13px; }
-table.hours .h-extra{ color:var(--sub); }
+table.hours td.h-over, .h-over{ color:#1a5fb4; font-weight:bold; }   /* 過不足の ＋(必要より多い) */
+table.hours td, table.hours th{ font-size:15px; }
+table.hours td.h-req{ background:#eef2f6; color:#555; }
+table.hours .h-first{ border-left:2px solid var(--line-strong) !important; }   /* 学級の区切り */
+table.hours tr.h-total th, table.hours tr.h-total td{ border-top:2px solid var(--line-strong); font-weight:bold; }
+table.hours tr.h-extra th, table.hours tr.h-extra td{ color:var(--sub); font-weight:normal; font-size:13px; }
+.h-tables{ display:flex; flex-wrap:wrap; gap:4px 24px; align-items:flex-start; }   /* 画面が広ければ学年を横に並べる */
+.h-tables > div{ max-width:100%; min-width:0; }
 .g-table td.w-flex, .w-flex{ background:#f3e8fb; }
 .g-table td.w-flex.w-moved{ background:#e9dcf7; }
 
@@ -188,6 +191,12 @@ table.hours .h-extra{ color:var(--sub); }
   body.print-week ul.week-events{ font-size:11px; padding:3px 10px 3px 24px; margin:6px 0; }
   body.print-week h3, body.print-week table.counts{ font-size:11px; }
 }
+
+/* 表を選んで Excel に書き出す・使い方の画面 */
+.pick-list label{ display:block; padding:6px 4px; font-size:16px; }
+.pick-list label.off{ color:var(--sub); }
+.help-item{ margin:14px 0; }
+.help-item[hidden]{ display:none; }
 
 /* 時間割を組む(js/build.js) */
 table.lessons td{ padding:2px 4px; }

@@ -166,7 +166,7 @@ TABS.classes = {
       + '</span><span class="legend"><span class="lg g-err">重なり</span><span class="lg c-empty">授業なし</span><span class="lg c-merged">2人以上の先生</span>'+(state.meta.flexSlots.length ? '<span class="lg w-flex">変動枠</span>' : '')+'</span></div>'
       + issuesHtml(tt)
       + '<div id="cGrid"></div>'
-      + '<h3>1週間のコマ数(教科ごと)</h3><div class="scroll-x" id="cCounts"></div>'
+      + '<h3>1週間のコマ数(教科ごと) <button data-act="openTablesXlsx" title="1週間のコマ数・先生ごとの授業数・時数の表から選んで、A4 たての1枚のシートに並べて書き出します">📤 表を選んで Excel に書き出す</button></h3><div class="scroll-x" id="cCounts"></div>'
       + '<h3>先生ごとの1週間の授業数</h3><div id="cLoads"></div>';
     el.querySelectorAll('#cGradeSeg button').forEach(b=>b.addEventListener('click', ()=>{ view.classGrade = Number(b.dataset.g); savePref(); renderAll(); }));
     const classes = tt.classes.filter(c=>!view.classGrade || c.grade===view.classGrade);
@@ -184,22 +184,40 @@ TABS.classes = {
       },
       commit(){}, editable: ()=>false,
     });
-    // 教科ごとのコマ数
-    const counts = weeklyCounts(tt);
-    const used = new Set(); classes.forEach(c=>Object.keys(counts[c.id]).forEach(s=>used.add(s)));
-    const subjOrder = state.subjects.map(s=>s.name).filter(n=>used.has(n)).concat([...used].filter(n=>!state.subjects.some(s=>s.name===n)));
-    const fmt = n => n ? (Number.isInteger(n) ? String(n) : n.toFixed(1)) : '';
-    $('cCounts').innerHTML = !classes.length ? '' : '<table class="grid counts"><thead><tr><th>学級</th>'+subjOrder.map(s=>'<th>'+esc(subjectShort(s))+'</th>').join('')+'<th>合計</th><th>コマ数</th></tr></thead><tbody>'
-      + classes.map(c=>{
-        const cnt = counts[c.id], tot = Object.values(cnt).reduce((a,b)=>a+b,0);
-        return '<tr><th class="l">'+esc(c.label)+'</th>'+subjOrder.map(s=>'<td class="c">'+fmt(cnt[s])+'</td>').join('')
-          + '<td class="c"><b>'+fmt(tot)+'</b></td><td class="c hint">'+tt.slots.length+'</td></tr>';
-      }).join('') + '</tbody></table><p class="hint">「コマ数」は1週間の時限の数です。合計が少ないときは、授業の入っていないコマがあります。技術と家庭が同じコマのときは、それぞれ 0.5 と数えています。</p>';
-    // 先生ごとの授業数
-    $('cLoads').innerHTML = !state.teachers.length ? '<p class="hint">先生がまだいません。</p>' : '<div class="load-list">'
-      + state.teachers.map(t=>'<span class="chip">'+esc(teacherLabel(t))+'<span class="hint">'+esc(subjectShort(t.subject))+'</span><b>'+teacherLoad(t)+'</b></span>').join('') + '</div>';
+    $('cCounts').innerHTML = !classes.length ? '' : weeklyCountsTableHtml(tt, classes) + '<p class="hint">「コマ数」は1週間の時限の数です。合計が少ないときは、授業の入っていないコマがあります。技術と家庭が同じコマのときは、それぞれ 0.5 と数えています。</p>';
+    $('cLoads').innerHTML = !state.teachers.length ? '<p class="hint">先生がまだいません。</p>' : teacherLoadsTableHtml();
   }
 };
+
+// 1週間のコマ数の表(縦が学級、横が教科)。Excel への書き出し(js/tables.js)でも使う
+function weeklyCountsTableHtml(tt, classes){
+  const counts = weeklyCounts(tt);
+  const used = new Set(); classes.forEach(c=>Object.keys(counts[c.id]).forEach(s=>used.add(s)));
+  const subjOrder = state.subjects.map(s=>s.name).filter(n=>used.has(n)).concat([...used].filter(n=>!state.subjects.some(s=>s.name===n)));
+  const fmt = n => n ? (Number.isInteger(n) ? String(n) : n.toFixed(1)) : '';
+  return '<table class="grid counts"><thead><tr><th>学級</th>'+subjOrder.map(s=>'<th>'+esc(subjectShort(s))+'</th>').join('')+'<th>合計</th><th>コマ数</th></tr></thead><tbody>'
+    + classes.map(c=>{
+      const cnt = counts[c.id], tot = Object.values(cnt).reduce((a,b)=>a+b,0);
+      return '<tr><th class="l">'+esc(c.label)+'</th>'+subjOrder.map(s=>'<td class="c">'+fmt(cnt[s])+'</td>').join('')
+        + '<td class="c"><b>'+fmt(tot)+'</b></td><td class="c hint">'+tt.slots.length+'</td></tr>';
+    }).join('') + '</tbody></table>';
+}
+// 先生ごとの授業数の表。縦に長くならないように、3列に折り返す(上から下へ、左の列から順に読む)
+const LOAD_COLS = 3;
+function teacherLoadsTableHtml(){
+  const list = state.teachers, n = Math.ceil(list.length / LOAD_COLS);
+  const head = i => '<th'+(i ? ' colspan="2"' : '')+'>先生</th><th>教科</th><th>授業数</th>';   // 2列目からの先生の名前は2マス分(Excel で列の幅をほかの表とそろえるため)
+  let html = '<table class="grid counts loads"><thead><tr>'+[...Array(LOAD_COLS).keys()].map(head).join('')+'</tr></thead><tbody>';
+  for(let r=0; r<n; r++){
+    html += '<tr>';
+    for(let i=0; i<LOAD_COLS; i++){
+      const t = list[i*n+r];
+      html += '<th class="l"'+(i ? ' colspan="2"' : '')+'>'+(t ? esc(teacherLabel(t)) : '')+'</th><td class="c">'+(t ? esc(subjectShort(t.subject)) : '')+'</td><td class="c"><b>'+(t ? teacherLoad(t) : '')+'</b></td>';
+    }
+    html += '</tr>';
+  }
+  return html+'</tbody></table>';
+}
 
 //////////////////////// 「基本時間割」タブ(「教員」「生徒」の切り替え) ////////////////////////
 // 上のタブは1つにして、中のボタンで「教員」(入力する表)と「生徒」(学級ごとの自動の表)を切り替える(週時間割と同じ形)。

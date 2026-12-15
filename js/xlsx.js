@@ -36,26 +36,36 @@ function xlsxZip(files){
 function xlsxEsc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, ''); }
 function xlsxCol(n){ let s=''; while(n>0){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); } return s; }
 // スタイル: 0=ふつう 1=見出し(太字・灰色・罫線) 2=本文(罫線)
+//   3 から後は、マスごとに { v:値, s:番号 } と書いたときに使う(js/tables.js)。白黒で印刷しても分かるよう、色は灰色の濃さと太字で分ける:
+//   3=表の題(太字・罫線なし) 4=左の見出し 5=左の見出し(合計) 6=数(中央) 7=数(合計) 8=過不足 9=過不足(足りない。濃い灰色・太字) 10=過不足(合計)
+//   過不足は数のまま入れ、表示だけ ＋5 / −12 / ±0 にする(Excel で計算に使えるように)
 const XLSX_STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-  + '<fonts count="2"><font><sz val="11"/><name val="游ゴシック"/></font><font><b/><sz val="11"/><name val="游ゴシック"/></font></fonts>'
-  + '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8E8E8"/></patternFill></fill></fills>'
+  + '<numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;＋&quot;General;&quot;−&quot;General;&quot;±0&quot;"/></numFmts>'
+  + '<fonts count="3"><font><sz val="11"/><name val="游ゴシック"/></font><font><b/><sz val="11"/><name val="游ゴシック"/></font><font><b/><sz val="13"/><name val="游ゴシック"/></font></fonts>'
+  + '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8E8E8"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFBFBFBF"/></patternFill></fill></fills>'
   + '<borders count="2"><border/><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border></borders>'
   + '<cellStyleXfs count="1"><xf/></cellStyleXfs>'
-  + '<cellXfs count="3"><xf/><xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf borderId="1" applyBorder="1"/></cellXfs>'
+  + '<cellXfs count="11"><xf/><xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf borderId="1" applyBorder="1"/>'
+  + '<xf fontId="2" applyFont="1"/>'
+  + [[0,0,0,'left'],[1,2,0,'left'],[0,0,0,'center'],[1,2,0,'center'],[0,0,164,'center'],[1,3,164,'center'],[1,2,164,'center']].map(([font,fill,fmt,al])=>
+      '<xf numFmtId="'+fmt+'" fontId="'+font+'" fillId="'+fill+'" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="'+al+'" vertical="center" shrinkToFit="1"/></xf>').join('')
+  + '</cellXfs>'
   + '</styleSheet>';
 function xlsxSheet(sh){
   const hr = sh.headerRows || 0;
   const rows = sh.rows.map((r, i)=>'<row r="'+(i+1)+'">'+r.map((v, j)=>{
-    const ref = xlsxCol(j+1)+(i+1), s = i < hr ? 1 : 2;
+    const ref = xlsxCol(j+1)+(i+1);
+    let s = i < hr ? 1 : 2;
+    if(v && typeof v==='object'){ s = v.s || 0; v = v.v; }   // マスごとに見た目を決めた書き方 { v, s }
     if(v==null || v==='') return '<c r="'+ref+'" s="'+s+'"/>';
     if(typeof v==='number' && isFinite(v)) return '<c r="'+ref+'" s="'+s+'"><v>'+v+'</v></c>';
     return '<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t>'+xlsxEsc(v)+'</t></is></c>';
   }).join('')+'</row>').join('');
   const cols = sh.colWidths ? '<cols>'+sh.colWidths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols>' : '';
-  // merges: ['B1:G1', …] 結合するマス / fitWidth: 印刷を用紙の横幅に合わせる / title: 印刷したときの各ページの上の見出し
+  // merges: ['B1:G1', …] 結合するマス / portrait: A4 たて / fitWidth: 印刷を用紙の横幅に合わせる(縦は入りきらなければ2ページ目に続く) / title: 印刷したときの各ページの上の見出し
   const merges = sh.merges && sh.merges.length ? '<mergeCells count="'+sh.merges.length+'">'+sh.merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>' : '';
   const sheetPr = sh.fitWidth ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '';
-  const setup = '<pageMargins left="0.4" right="0.4" top="0.6" bottom="0.4" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape"'+(sh.fitWidth ? ' fitToWidth="1" fitToHeight="0"' : '')+'/>'
+  const setup = '<pageMargins left="0.4" right="0.4" top="0.6" bottom="0.4" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="'+(sh.portrait ? 'portrait' : 'landscape')+'"'+(sh.fitWidth ? ' fitToWidth="1" fitToHeight="0"' : '')+'/>'
     + (sh.title ? '<headerFooter><oddHeader>&amp;L'+xlsxEsc(sh.title)+'</oddHeader></headerFooter>' : '');
   const pane = hr ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="'+hr+'" topLeftCell="A'+(hr+1)+'" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : '';
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'

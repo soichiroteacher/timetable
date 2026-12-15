@@ -107,6 +107,29 @@
   </div>
 </div>
 
+<!-- ===== 「表を選んで Excel に書き出す」の画面(js/tables.js) ===== -->
+<div class="overlay" id="tablesOverlay">
+  <div class="modal" style="width:520px">
+    <h2>表を選んで Excel に書き出す</h2>
+    <div class="hint">チェックを入れた表を、上から順に1枚のシートに並べます。印刷は A4 たてで、入りきらないときは2ページ目に続きます。</div>
+    <div id="tbList" class="pick-list"></div>
+    <div class="hint" id="tbNote"></div>
+    <div class="err" id="tbErr"></div>
+    <div class="foot"><button id="tbAll">すべて選ぶ</button><button id="tbNone">すべて外す</button><span class="spacer"></span><button id="tbCancel">やめる</button><button class="primary" id="tbOk">書き出す</button></div>
+  </div>
+</div>
+
+<!-- ===== 「❓ 使い方」の画面 ===== -->
+<div class="overlay" id="helpOverlay">
+  <div class="modal" style="width:520px">
+    <h2>使い方</h2>
+    <div class="help-item"><button class="primary" id="hpGuide">画面の順に案内を見る</button><div class="hint">ボタンや表を1つずつ枠で囲んで、使い方を説明します。</div></div>
+    <div class="help-item" id="hpSampleItem"><button id="hpSample">見本で試す</button><div class="hint">架空の学校の時間割で、入力や自動で組むのを試せます。見本は保存されず、いつものデータは変わりません。</div></div>
+    <div class="help-item" id="hpEndItem"><button data-act="endSample">見本を終わる</button><div class="hint">見本を閉じて、いつものデータを開き直します。</div></div>
+    <div class="foot"><span class="spacer"></span><button id="hpClose">閉じる</button></div>
+  </div>
+</div>
+
 <!-- ===== 画面ガイド ===== -->
 <div id="guide" hidden>
   <div id="gDim"></div>
@@ -129,6 +152,7 @@
 <script src="js/events.js"></script>
 <script src="js/week.js"></script>
 <script src="js/hours.js"></script>
+<script src="js/tables.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/build.js"></script>
 <script src="js/sample.js"></script>

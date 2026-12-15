@@ -98,6 +98,13 @@
       check(HAND, '時数: 基準日より前は実績、その日からは予定', [b.actual, b.plan], [{ 国語:1, 総合:0.5, 特別活動:0.5, 行事:1, 未定:1 }, { 国語:1 }]);
     });
 
+    // 過不足の書き方・Excel に出す行
+    check(HAND, '過不足の書き方', [-12, 5, 0, -0.5, 0.1+0.2-0.3].map(overShortText), ['−12','＋5','±0','−0.5','±0']);
+    const box = document.createElement('div'), merges = [];
+    box.innerHTML = '<table><thead><tr><th rowspan="2">教科</th><th colspan="2">1組</th></tr><tr><th>予測</th><th>過不足</th></tr></thead><tbody><tr><th>国語</th><td>10.5</td>'+overShortTd(-2)+'</tr><tr class="h-total"><th>合計</th><td>10</td>'+overShortTd(3)+'</tr></tbody></table>';
+    check(HAND, '画面の表から Excel の行を作る', [tableToRows(box.firstChild, 5, merges).map(r=>r.map(c=>[c.v, c.s])), merges],
+      [[[['教科',1],['1組',1],['',1]], [['',1],['予測',1],['過不足',1]], [['国語',4],[10.5,6],[-2,9]], [['合計',5],[10,7],[3,10]]], ['A5:A6','B5:C5']]);
+
     // 教科が変わったとき
     const subj = (name, kind, ...aliases)=>({ name, kind, aliases });
     withState(small(s=>{ s.events = eventsOf({}, { subjects:[subj('国語','教科','国'), subj('技術','教科','技'), subj('家庭','教科','家'), subj('情報','教科','情'), subj('英語','教科','英','外国語'), subj('道徳','その他','道')] }); }), ()=>{
@@ -139,6 +146,12 @@
     proposeFlex(BASE_DATE); subjectTeacherCache = null;
     snap.flexHours = hours(tallyHours(BASE_DATE));
     state.flex = keep;
+    // 時数の表(画面と Excel に出るもの)の文字
+    const t = tallyHours(BASE_DATE); snap.tables = {};
+    [1,2,3].forEach(g=>{
+      const el = document.createElement('div'); el.innerHTML = hoursTableHtml(t, 'forecast', g);
+      [...el.querySelectorAll('tr')].forEach((tr, i)=>{ snap.tables[g+'年 '+(i+1)+'行目'] = [...tr.cells].map(c=>c.textContent).join('|'); });
+    });
     return snap;
   }
   function sorted(o){ const out = {}; Object.keys(o).sort().forEach(k=> out[k] = Math.round(o[k]*100)/100); return out; }
@@ -152,7 +165,7 @@
   function snapshotCases(snap){
     const exp = window.TIMETABLE_EXPECTED;
     if(!exp){ results.push({ group:SNAP, name:'記録(tests/expected.js)が読めません', ok:false, detail:'「今の結果を正しい答えとして保存」で作ってください' }); return; }
-    const label = { weekly:'1週間のコマ数', loads:'先生ごとの授業数', schoolDays:'月ごとの登校日', holidays:'祝日', hours:'時数(1年分)', weeks:'週時間割', flexHours:'変動枠の案を作ったあとの時数' };
+    const label = { weekly:'1週間のコマ数', loads:'先生ごとの授業数', schoolDays:'月ごとの登校日', holidays:'祝日', hours:'時数(1年分)', weeks:'週時間割', flexHours:'変動枠の案を作ったあとの時数', tables:'時数の表の文字(合計・過不足)' };
     Object.keys(label).forEach(k=>{ const d = diffs(snap[k], exp[k], '', []); results.push({ group:SNAP, name:label[k], ok:!d.length, detail:d.join('\n') }); });
   }
 

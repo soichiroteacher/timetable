@@ -129,11 +129,12 @@ TABS.hours = {
       + [['forecast','予測(実績＋予定)と必要時数'],['actual','実績'],['plan','これからの予定']].map(([k,l])=>'<button data-m="'+k+'"'+(mode===k?' class="active"':'')+'>'+l+'</button>').join('')
       + '</span><span class="seg" id="hGradeSeg"><button data-g="0"'+(view.classGrade===0?' class="active"':'')+'>全学年</button>'
       + grades.map(g=>'<button data-g="'+g+'"'+(view.classGrade===g?' class="active"':'')+'>'+g+'年</button>').join('')+'</span>'
-      + (mode==='forecast' ? '<span class="legend"><span class="lg h-short">足りない</span><span class="lg h-ok">足りている</span></span>' : '')
+      + (mode==='forecast' ? '<span class="legend"><span class="lg h-short">足りない</span><span class="lg h-over">必要より多い</span></span>' : '')
+      + '<button data-act="openTablesXlsx" title="時数の表・1週間のコマ数・先生ごとの授業数から選んで、A4 たての1枚のシートに並べて書き出します">📤 表を選んで Excel に書き出す</button>'
       + '</div>'
       + hoursNotesHtml(t)
-      + '<div class="scroll-x" id="hTable">'+hoursTableHtml(t, mode)+'</div>'
-      + '<p class="hint">必要時数は'+(state.events.requiredHours ? '、行事予定アプリの設定の値です(直すときは行事予定アプリで直し、読み込み直してください)。' : '、学習指導要領の標準時数です(行事予定のファイルに必要時数がなかったため)。')
+      + '<div id="hTable" class="h-tables">'+grades.filter(g=>!view.classGrade || g===view.classGrade).map(g=>'<div><h3>'+g+'年</h3><div class="scroll-x">'+hoursTableHtml(t, mode, g)+'</div></div>').join('')+'</div>'
+      + '<p class="hint">「過不足」は、予測から必要時数を引いた数です(−は足りない、＋は多い)。「合計」は、必要時数のある教科の合計です(下の「未定」「行事」などは入りません)。必要時数は'+(state.events.requiredHours ? '、行事予定アプリの設定の値です(直すときは行事予定アプリで直し、読み込み直してください)。' : '、学習指導要領の標準時数です(行事予定のファイルに必要時数がなかったため)。')
       + '教科は、行事予定アプリの設定タブ「教科と標準時数」の教科の一覧で比べます(教科が増えたり分かれたりしたら、行事予定アプリで直して読み込み直してください)。'
       + (requiredNameOf('技術')!=='技術' && requiredNameOf('技術')===requiredNameOf('家庭') ? '技術と家庭は「'+requiredShortOf(requiredNameOf('技術'))+'」にまとめて比べます(マスにマウスを乗せると、別々の時数が出ます)。' : '')
       + '1コマに2つの教科(技術と家庭など)が入っているときは、それぞれ 0.5 と数えます。'
@@ -152,39 +153,37 @@ function hoursNotesHtml(t){
   if(t.warnDays.length) items.push('行事予定の①〜⑥に、基本の時間割にない時間の番号(土曜授業など)が入っている日が '+t.warnDays.length+'日あります(その時間は数えていません): '+t.warnDays.slice(0,10).map(mdLabel).join('、')+(t.warnDays.length>10?' …ほか':''));
   return items.length ? '<div class="info-box"><ul>'+items.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>' : '';
 }
-function hoursTableHtml(t, mode){
-  const subs = requiredSubjectList();
+// 過不足の書き方(共通ルール): −12 / ＋5 / ±0。0.5 コマがあるので、先に端数をそろえてから比べる
+function roundHours(n){ return Math.round(n*100)/100; }
+function overShortText(d){ d = roundHours(d); return d<0 ? '−'+fmtHours(-d) : d>0 ? '＋'+fmtHours(d) : '±0'; }
+function overShortTd(d, tip){ d = roundHours(d); return '<td class="c h-diff'+(d<0 ? ' h-short' : d>0 ? ' h-over' : '')+'"'+(tip ? ' title="'+esc(tip)+'"' : '')+'>'+overShortText(d)+'</td>'; }
+// 学年1つ分の表。縦が教科、横が学級(予測のときは、学級ごとに「時数」と「過不足」の2列)。下に合計と、足りない教科の数。
+// Excel への書き出し(js/tables.js)も、この表をそのまま読む
+function hoursTableHtml(t, mode, grade){
+  const subs = requiredSubjectList(), fc = mode==='forecast';
+  const classes = buildTimetable().classes.filter(c=>c.grade===grade);
+  const req = requiredHoursOf(grade), span = fc ? 2 : 1;
   const extra = ['その他', '未定', '変動(未定)', '行事'].filter(k=>Object.values(t.byClass).some(b=>b.actual[k] || b.plan[k]));
-  const classes = buildTimetable().classes.filter(c=>!view.classGrade || c.grade===view.classGrade);
-  let html = '<table class="grid counts hours"><thead><tr><th>学級</th>'
-    + subs.map(s=>'<th title="'+esc(s)+'">'+esc(requiredShortOf(s))+'</th>').join('')
-    + '<th>合計</th>' + extra.map(k=>'<th class="h-extra">'+esc(k)+'</th>').join('') + '</tr></thead><tbody>';
-  let lastGrade = null;
-  classes.forEach(c=>{
-    const req = requiredHoursOf(c.grade);
-    if(c.grade!==lastGrade && mode==='forecast'){
-      lastGrade = c.grade;
-      html += '<tr class="h-req"><th class="l">'+c.grade+'年 必要時数</th>'+subs.map(s=>'<td class="c">'+fmtHours(req[s])+'</td>').join('')
-        + '<td class="c">'+fmtHours(subs.reduce((a,s)=>a+req[s],0))+'</td>'+extra.map(()=>'<td></td>').join('')+'</tr>';
-    }
+  const pick = (o, k)=> mode==='actual' ? (o.actual[k]||0) : mode==='plan' ? (o.plan[k]||0) : (o.actual[k]||0) + (o.plan[k]||0);
+  const val = (c, k)=> pick(t.byClass[c.id], k);
+  const total = c => subs.reduce((a,s)=>a+val(c,s), 0), reqTotal = subs.reduce((a,s)=>a+req[s], 0);
+  // マウスを乗せたときの説明: 実績・予定の内訳と、まとめて数えた教科(技術と家庭)の別々の時数
+  const tipOf = (c, s)=>{
     const b = t.byClass[c.id];
-    const val = k => mode==='actual' ? (b.actual[k]||0) : mode==='plan' ? (b.plan[k]||0) : (b.actual[k]||0) + (b.plan[k]||0);
-    const detailTip = s => {
-      const parts = Object.keys(b.detail.actual).concat(Object.keys(b.detail.plan)).filter((x,i,a)=>a.indexOf(x)===i)
-        .filter(x=>requiredParts(x).some(([rs])=>rs===s));
-      const tip = parts.length > 1 || (parts[0] && parts[0]!==s)
-        ? parts.map(x=>x+' '+fmtHours(mode==='actual' ? (b.detail.actual[x]||0) : mode==='plan' ? (b.detail.plan[x]||0) : (b.detail.actual[x]||0)+(b.detail.plan[x]||0))).join(' / ')+'\n' : '';
-      return tip + '実績 '+fmtHours(b.actual[s]||0)+'・予定 '+fmtHours(b.plan[s]||0)+(mode==='forecast' ? '・必要 '+fmtHours(req[s]) : '');
-    };
-    html += '<tr><th class="l">'+esc(c.label)+'</th>' + subs.map(s=>{
-      const v = val(s);
-      if(mode!=='forecast') return '<td class="c" title="'+esc(detailTip(s))+'">'+fmtHours(v)+'</td>';
-      const diff = v - req[s];
-      return '<td class="c '+(diff<0 ? 'h-short' : 'h-ok')+'" title="'+esc(detailTip(s))+'">'+fmtHours(v)
-        + '<span class="h-diff">'+(diff<0 ? '−'+fmtHours(-diff) : diff>0 ? '+'+fmtHours(diff) : '±0')+'</span></td>';
-    }).join('')
-      + '<td class="c"><b>'+fmtHours(subs.reduce((a,s)=>a+val(s),0))+'</b></td>'
-      + extra.map(k=>'<td class="c h-extra">'+fmtHours(val(k))+'</td>').join('') + '</tr>';
-  });
-  return html + '</tbody></table>';
+    const parts = [...new Set(Object.keys(b.detail.actual).concat(Object.keys(b.detail.plan)))].filter(x=>requiredParts(x).some(([rs])=>rs===s));
+    const tip = parts.length > 1 || (parts[0] && parts[0]!==s) ? parts.map(x=>x+' '+fmtHours(pick(b.detail, x))).join(' / ')+'\n' : '';
+    return c.label+' '+s+'\n'+tip+'実績 '+fmtHours(b.actual[s]||0)+'・予定 '+fmtHours(b.plan[s]||0)+(fc ? '・必要 '+fmtHours(req[s]) : '');
+  };
+  return '<table class="grid counts hours"><thead><tr><th'+(fc ? ' rowspan="2"' : '')+'>教科</th>'
+    + (fc ? '<th rowspan="2">必要</th>' : '')
+    + classes.map(c=>'<th class="h-first"'+(fc ? ' colspan="2"' : '')+'>'+esc(c.label)+'</th>').join('') + '</tr>'
+    + (fc ? '<tr>'+classes.map(()=>'<th class="h-first">予測</th><th>過不足</th>').join('')+'</tr>' : '')
+    + '</thead><tbody>'
+    + subs.map(s=>'<tr><th class="l">'+esc(s)+'</th>'+(fc ? '<td class="c h-req">'+fmtHours(req[s])+'</td>' : '')
+      + classes.map(c=>'<td class="c h-first" title="'+esc(tipOf(c,s))+'">'+fmtHours(val(c,s))+'</td>'+(fc ? overShortTd(val(c,s)-req[s], tipOf(c,s)) : '')).join('')+'</tr>').join('')
+    + '<tr class="h-total"><th class="l">合計</th>'+(fc ? '<td class="c h-req">'+fmtHours(reqTotal)+'</td>' : '')
+    + classes.map(c=>'<td class="c h-first">'+fmtHours(total(c))+'</td>'+(fc ? overShortTd(total(c)-reqTotal) : '')).join('')+'</tr>'
+    + (fc ? '<tr><th class="l">足りない教科の数</th><td></td>'+classes.map(c=>'<td class="c h-first" colspan="2">'+subs.filter(s=>roundHours(val(c,s)-req[s])<0).length+'</td>').join('')+'</tr>' : '')
+    + extra.map(k=>'<tr class="h-extra"><th class="l">'+esc(k)+'</th>'+(fc ? '<td></td>' : '')+classes.map(c=>'<td class="c h-first" colspan="'+span+'">'+fmtHours(val(c,k))+'</td>').join('')+'</tr>').join('')
+    + '</tbody></table>';
 }

@@ -10,7 +10,7 @@ document.addEventListener('keydown', e=>{
   if((e.ctrlKey||e.metaKey) && e.key==='s'){ e.preventDefault(); doSave(); }
 });
 function loadSample(){
-  state = makeSample(); fileHandle = null; isSample = true; editing = false; dirty = false;
+  state = makeSample(); fileHandle = null; viewOnly = null; isSample = true; editing = false; dirty = false;
   resetUndo();
   if(!TABS[view.tab] || !document.querySelector('nav.tabs [data-tab="'+view.tab+'"]')) view.tab = 'base';
   renderAll();
@@ -18,7 +18,22 @@ function loadSample(){
 }
 $('bnSample').addEventListener('click', loadSample);
 $('bnGuide').addEventListener('click', startGuide);
-$('btnHelp').addEventListener('click', startGuide);
+// 「❓ 使い方」: 画面ガイドと「見本で試す」を選ぶ(データのファイルが自動で開くようになって、はじめの画面の「見本で試す」が見えなくなったため、ここにも置く)
+$('btnHelp').addEventListener('click', ()=>{ $('hpSampleItem').hidden = isSample; $('hpEndItem').hidden = !isSample; openOverlay('helpOverlay'); });
+$('hpClose').addEventListener('click', ()=>closeOverlay('helpOverlay'));
+$('hpGuide').addEventListener('click', ()=>{ closeOverlay('helpOverlay'); startGuide(); });
+$('hpSample').addEventListener('click', async ()=>{
+  // 編集中なら、先に保存して編集を終える(「編集中」の印を残したまま見本に移らないように)
+  if(editing && !isSample){
+    if(!confirm('編集を終えて(入力した内容は保存します)、見本を開きます。よろしいですか？')) return;
+    await stopEditing();
+    if(editing) return;   // 保存できなかった・やめたとき
+  }
+  closeOverlay('helpOverlay');
+  loadSample();
+});
+// 見本を終わる: ページを開き直すと、いつもの(一番新しい年度の)ファイルが開く
+ACTIONS.endSample = async ()=>{ if(!(await confirmDiscard())) return; editing = false; dirty = false; location.reload(); };
 
 async function boot(){
   if(!TABS[view.tab] || !document.querySelector('nav.tabs [data-tab="'+view.tab+'"]')) view.tab = 'base';
