@@ -123,6 +123,10 @@ Claude Code を使えないときに手で直す手順は [自分で直すとき
 
 ### 動作確認のしかた
 
+- **計算を直したら、まず自動チェック**: `http://localhost:8421/index.html#check`(アドレスの最後に `#check`)で開くと、データのファイルに触らず、見本で計算を調べて、右下に ○× を出す(`tests/check.js`。作り方のもとは `../school-events/tests/check.js`)。
+  - 「手で答えを決めた例」(①〜⑥の記号・合同・技家・変動枠と変更の優先・時数の分け方・教科の読み替え・データの形)、「見本データの記録」(見本を2026年度・基準日 10/1 に固定し、`tests/expected.js` と比べる)、「時間割を組む」(答えは毎回違うので、重なり・時数・入れない時間・固定を守っているかだけを調べる)の3つ。
+  - わざと計算や見本を変えたときは、違いが思ったとおりかを見てから「今の結果を正しい答えとして保存」を押し、`tests/expected.js` を置き換える。
+  - アプリの関数をそのまま使っているので、`buildWeek`・`tallyHours`・`buildSolve` などの名前を変えたら、`tests/check.js` も直す。
 - `.claude/launch.json` の `static-server`(`serve.ps1`、`http://localhost:8421/`)で開く。行事予定アプリのフォルダから作業するときは、そちらの `.claude/launch.json` の `timetable` でも開ける。
 - Claude Code のブラウザ画面で、`document.getElementById('bnSample').click()` で見本を開き、`editing = true` で編集中にしてから、`teacherGrid.select(行, 列)` → `teacherGrid.pasteText('…')` などで入力を試せる。`buildTimetable().issues` で確認の結果を見る。
 - Excel の読み込みは `importXlsxFile(new File([バイト列], 'x.xlsx'))` で、ファイル選択の画面を出さずに試せる。書き出しは `window.downloadBlob` を一時的に差し替えると中身を受け取れる。

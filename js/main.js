@@ -22,6 +22,15 @@ $('btnHelp').addEventListener('click', startGuide);
 
 async function boot(){
   if(!TABS[view.tab] || !document.querySelector('nav.tabs [data-tab="'+view.tab+'"]')) view.tab = 'base';
+  // 開発用: アドレスの最後が「#check」のときは、データのファイルを開かずに、見本で計算の自動チェックをする(tests/check.js。ZIP には入らない)
+  if(location.hash==='#check'){
+    loadSample();
+    const loadJs = src => new Promise(res=>{ const el = document.createElement('script'); el.src = src+'?t='+Date.now(); el.onload = el.onerror = res; document.head.appendChild(el); });
+    await loadJs('tests/expected.js'); await loadJs('tests/check.js');
+    if(window.runTimetableCheck) await runTimetableCheck();
+    else alert('tests/check.js が見つかりません(計算の自動チェックは、開発用のフォルダでだけ使えます)。');
+    return;
+  }
   renderAll();
   if(!supportsFSA){
     $('bnLast').hidden = false;

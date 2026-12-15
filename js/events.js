@@ -68,7 +68,7 @@ function computeNationalHolidays(year, overrides){
 // 設定タブで決められるようになった。時間割も、読み込んだ行事予定のファイルにあれば、その決まりで読む。
 // (無い古いファイルのときは、下の EVENTS_DEFAULT_CODES と CONFIG の教科を使う。行事予定アプリの初期値と同じ)
 //   kind: 'lesson'(授業。「1」〜「9」は基本時間割の何時間目か、ほかの記号は教科の決まっていない授業)
-//         'subject'(subject の教科の授業) / 'event'(行事) / 'absent'(欠時) / 'none'・''(数えない)
+//         'subject'(subject の教科の授業。今の行事予定アプリのファイルでは 'lesson' に subject が付いた形。eventCodeInfo でそろえる) / 'event'(行事) / 'absent'(欠時) / 'none'・''(数えない)
 const EVENTS_DEFAULT_CODES = [
   { code:'道', kind:'subject', subject:'道徳' }, { code:'総', kind:'subject', subject:'総合' },
   { code:'学', kind:'subject', subject:'特別活動' }, { code:'音', kind:'subject', subject:'音楽' },
@@ -80,7 +80,9 @@ function eventCodeInfo(code){
   const list = (state.events && Array.isArray(state.events.periodCodes)) ? state.events.periodCodes : EVENTS_DEFAULT_CODES;
   const p = list.find(x=>x.code===code);
   if(!p) return { kind:'lesson', subject:'', label:'' };
-  return { kind:p.kind || 'none', subject:p.subject || '', label:p.label || '' };
+  // 行事予定アプリは 2026-12-10 の途中で、'subject' をやめて「'lesson' + 教科(subject)」の形にした。どちらの形のファイルも、同じに読む
+  const kind = p.kind==='lesson' && p.subject ? 'subject' : (p.kind || 'none');
+  return { kind, subject:p.subject || '', label:p.label || '' };
 }
 // 必要時数と比べる教科の名前(行事予定のファイルの教科の一覧。無ければ CONFIG.requiredSubjects)
 function requiredSubjectList(){

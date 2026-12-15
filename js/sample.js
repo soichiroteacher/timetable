@@ -33,8 +33,9 @@ const SAMPLE_FIXED = [ ['1-1','道徳'], ['5-5','学活'], ['4-5','総合'], ['4
 // 変動枠(学年, コマ)。見本では1年の火曜6時間目を変動枠にする(中身は週時間割の「変動枠の案を作る」で決まる)
 const SAMPLE_FLEX = [ [1, '2-6'] ];
 
-function makeSample(){
-  const s = emptyState(currentFiscalYear());
+// fy: 見本の年度(自動チェック tests/check.js では、答えが変わらないように固定する。ふだんは今の年度)
+function makeSample(fy){
+  const s = emptyState(fy || currentFiscalYear());
   s.meta.schoolName = '見本中学校';
   s.meta.grades = [ { grade:1, classes:3 }, { grade:2, classes:3 }, { grade:3, classes:3 } ];
   s.meta.days = [ { wd:1, periods:6 }, { wd:2, periods:6 }, { wd:3, periods:6 }, { wd:4, periods:6 }, { wd:5, periods:5 } ];
