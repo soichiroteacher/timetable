@@ -105,6 +105,7 @@ function isHomeroomSubject(name){
 //////////////////////// 行事予定のファイルを写す ////////////////////////
 // 戻り値は state.events に入れる形:
 // { fileName, importedAt, fiscalYear, schoolName, classCounts:{1:3,...}, requiredHours:{1:{国語:140,...}}(ファイルにあれば),
+//   extraHours:[{kind,note,hours:{1:4}}], inClassEvents:[{label,hours:{1:1}}], offPeriodDays:[休みなのに①〜⑥が残っている日](日付のない時数。2026-12-15 より前に読み込んだデータには無い),
 //   days: { 'YYYY-MM-DD': { hol:'祝日名'(祝日のときだけ), school:{1:true,2:true,3:false}, periods:{1:['1','2',…6つ],…}, text:'行事' } } }
 // 年度の中で「どれかの学年が登校日」か「行事の文字がある」日だけを入れる(入っていない日は休み)。
 function convertEventsFile(o, fileName, grades){
@@ -141,6 +142,14 @@ function convertEventsFile(o, fileName, grades){
       reqSubs.forEach(sub=>{ if(typeof src[sub]==='number') out.requiredHours[g][sub] = src[sub]; });
     });
   }
+  // 日付のない時数(行事予定アプリの教育課程編成タブで、学年ごとに手で入れるもの)。無いファイルのときは空の一覧にする
+  //   extraHours = 授業枠以外の時数(夏休みの活動など。年間の時数に足す)、inClassEvents = 教科授業内に実施する行事(身体計測など。年間の時数から引く)
+  const perGrade = e => { const h = {}; grades.forEach(g=>{ const n = Number(e['g'+g]!==undefined ? e['g'+g] : e.hours); if(n>0 && Number.isFinite(n)) h[g] = n; }); return h; };   // hours: 学年を分ける前の古い形
+  const listOf = a => (Array.isArray(a) ? a : []).filter(e=>e && typeof e==='object');
+  out.extraHours = listOf(o.extraHourEntries).map(e=>({ kind: typeof e.kind==='string' && e.kind ? e.kind : '教科時数', note:String(e.note||''), hours:perGrade(e) }));
+  out.inClassEvents = listOf(o.eventHourEntries).map(e=>({ label:String(e.label||''), hours:perGrade(e) }));
+  const codeList = out.periodCodes || EVENTS_DEFAULT_CODES, kindOf = c => { const p = codeList.find(x=>x.code===c); return p ? p.kind || 'none' : 'lesson'; };
+  out.offPeriodDays = [];
   for(let k = fiscalStart(fy); k <= fiscalEnd(fy); k = addDays(k, 1)){
     const d = keyToDate(k), dow = d.getDay();
     const holName = hol[d.getFullYear()].get(k) || '';
@@ -156,6 +165,8 @@ function convertEventsFile(o, fileName, grades){
     const text = [rec.eventsAnnual, rec.eventsMonthly, rec.eventsTeacherOnlyAnnual, rec.eventsTeacherOnly, manual[k] && manual[k].label]
       .filter(Boolean).map(String).join('　');
     const anySchool = grades.some(g=>school[g]);
+    // 休みの日に①〜⑥が残っていると、行事予定アプリは時数に数えるが、こちらは数えない。数が合わない原因になるので、時数の画面で知らせる
+    if(grades.some(g=>!school[g] && periods[g].some(c=>c && !['none','absent','event'].includes(kindOf(c))))) out.offPeriodDays.push(k);
     if(!anySchool && !text && !holName) continue;
     const day = { school, periods };
     if(holName) day.hol = holName;

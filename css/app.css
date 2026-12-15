@@ -154,6 +154,7 @@ table.hours td.h-req{ background:#eef2f6; color:#555; }
 table.hours .h-first{ border-left:2px solid var(--line-strong) !important; }   /* 学級の区切り */
 table.hours tr.h-total th, table.hours tr.h-total td{ border-top:2px solid var(--line-strong); font-weight:bold; }
 table.hours tr.h-extra th, table.hours tr.h-extra td{ color:var(--sub); font-weight:normal; font-size:13px; }
+table.hours .h-in{ display:block; font-weight:normal; color:var(--sub); font-size:12px; }
 .h-tables{ display:flex; flex-wrap:wrap; gap:4px 24px; align-items:flex-start; }   /* 画面が広ければ学年を横に並べる */
 .h-tables > div{ max-width:100%; min-width:0; }
 .g-table td.w-flex, .w-flex{ background:#f3e8fb; }

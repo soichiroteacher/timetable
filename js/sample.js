@@ -120,11 +120,13 @@ function makeSampleEventsFile(fy, s){
   const full = wd => Array.from({length:6}, (_, i)=> i < periodsOf(wd) ? String(i+1) : '');
   const all = arr => ({ g1:arr.slice(), g2:arr.slice(), g3:arr.slice() });
   const set = (k, rec)=>{ days[k] = Object.assign(days[k] || {}, rec); };
-  const off = (from, to, label)=>{ for(let k=from; k<=to; k=addDays(k,1)) set(k, { schoolDay:{ g1:false, g2:false, g3:false } }); if(label) set(from, { eventsAnnual:label }); };
+  const off = (from, to, label)=>{ for(let k=from; k<=to; k=addDays(k,1)) set(k, { schoolDay:{ g1:false, g2:false, g3:false }, periods:all(['','','','','','']) }); if(label) set(from, { eventsAnnual:label }); };
   const hol = { [fy]:computeNationalHolidays(fy), [fy+1]:computeNationalHolidays(fy+1) };
   const isWeekday = k => { const d = keyToDate(k), w = d.getDay(); return w>=1 && w<=5 && !hol[d.getFullYear()].get(k); };
   // n 番目の平日(from 以降)
   const nthWeekday = (from, n)=>{ let k = from, c = 0; for(;;){ if(isWeekday(k) && ++c===n) return k; k = addDays(k,1); } };
+  // その日より前の、いちばん近い平日(終業式が祝日に当たらないように。7/20 が海の日の年がある)
+  const weekdayBefore = k => { do{ k = addDays(k,-1); }while(!isWeekday(k)); return k; };
   // ふだんの日は、基本時間割どおり(①〜⑥に 1〜6)
   for(let k=fiscalStart(fy); k<=fiscalEnd(fy); k=addDays(k,1)){
     if(isWeekday(k)) set(k, { periods:all(full(keyToDate(k).getDay())) });
@@ -144,14 +146,14 @@ function makeSampleEventsFile(fy, s){
   let sat = dkey(fy,5,16); while(keyToDate(sat).getDay()!==6) sat = addDays(sat,1);
   set(addDays(sat,-1), { eventsMonthly:'体育祭予行', periods:all(['1','2','3','4','行','行']) });
   set(sat, { eventsAnnual:'体育祭', schoolDay:{ g1:true, g2:true, g3:true }, periods:all(['行','行','行','行','行','行']) });
-  set(addDays(sat,2), { eventsAnnual:'振替休業日', schoolDay:{ g1:false, g2:false, g3:false } });
+  set(addDays(sat,2), { eventsAnnual:'振替休業日', schoolDay:{ g1:false, g2:false, g3:false }, periods:all(['','','','','','']) });
   // 3年だけ時間をずらす日(5時間目に6時間目の授業。ほかの学年と先生が重ならないかの確認の見本)
   const shin = nthWeekday(dkey(fy,6,1), 3), shinFull = full(keyToDate(shin).getDay());
   set(shin, { eventsMonthly:'進路説明会(3年)', periods:{ g1:shinFull, g2:shinFull, g3:shinFull[5] ? ['1','2','3','4','6','行'] : ['1','2','3','5','行','行'] } });
   const exam = nthWeekday(dkey(fy,6,24), 1);
   set(exam, { eventsAnnual:'期末テスト(1日目)', periods:all(['行','行','行','','','']) });
   set(nthWeekday(exam,2), { eventsAnnual:'期末テスト(2日目)', periods:all(['行','行','行','','','']) });
-  set(addDays(dkey(fy,7,21),-1), { eventsAnnual:'1学期終業式', periods:all(['学','学','行','','','']) });
+  set(weekdayBefore(dkey(fy,7,21)), { eventsAnnual:'1学期終業式', periods:all(['学','学','行','','','']) });
   set(nthWeekday(dkey(fy,9,1),1), { eventsAnnual:'2学期始業式', periods:all(['学','学','1','2','','']) });
   // 修学旅行(3年・3日間)
   const trip = nthWeekday(dkey(fy,10,14), 1);
@@ -159,7 +161,7 @@ function makeSampleEventsFile(fy, s){
   set(nthWeekday(dkey(fy,11,4),1), { eventsAnnual:'合唱コンクール', periods:all(['音','音','行','行','','']) });
   const hinan = nthWeekday(dkey(fy,11,10),1);
   set(hinan, { eventsMonthly:'避難訓練', periods:all(full(keyToDate(hinan).getDay()).map((v,i)=>i===4 ? '学' : v)) });
-  set(addDays(dkey(fy,12,26),-1), { eventsAnnual:'2学期終業式', periods:all(['学','学','行','','','']) });
+  set(weekdayBefore(dkey(fy,12,26)), { eventsAnnual:'2学期終業式', periods:all(['学','学','行','','','']) });
   set(nthWeekday(dkey(fy+1,1,8),1), { eventsAnnual:'3学期始業式', periods:all(['学','学','1','2','','']) });
   set(nthWeekday(dkey(fy+1,2,1),5), { eventsMonthly:'道徳の授業公開', periods:all(['1','2','3','4','道','']) });
   return {
@@ -168,6 +170,9 @@ function makeSampleEventsFile(fy, s){
     holidayOverrides:{},
     classCounts:{ g1:3, g2:3, g3:3 },
     days,
+    // 日付のない時数の見本(行事予定アプリの教育課程編成タブで入れるもの)。1年は教科授業内の行事だけ
+    extraHourEntries:[ { id:'sx1', kind:'総合', g1:0, g2:4, g3:0, note:'夏休みの職場体験' }, { id:'sx2', kind:'教科時数', g1:0, g2:0, g3:3, note:'夏休みの学習会' } ],
+    eventHourEntries:[ { id:'se1', label:'視力検査', g1:1, g2:1, g3:1 } ],
   };
 }
 ACTIONS.exportSampleEvents = ()=>{

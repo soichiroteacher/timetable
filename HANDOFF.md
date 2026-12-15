@@ -124,10 +124,17 @@ Claude Code を使えないときに手で直す手順は [自分で直すとき
 
 ### 時数の表と「表を選んで Excel に書き出す」(2026-12-15)
 
-- 時数の表は `hoursTableHtml(t, mode, grade)`(`js/hours.js`)。学年1つで表1つ。過不足は共通ルールの書き方(`overShortText`・`overShortTd`)。「合計」は必要時数のある教科だけで、「未定」「行事」などは入れない。
+- 時数の表は `hoursTableHtml(t, mode, grade)`(`js/hours.js`)。学年1つで表1つ。過不足は共通ルールの書き方(`overShortText`・`overShortTd`)。「合計」は行事予定アプリと同じ決まり(下)。
 - Excel は `js/tables.js`。`exportableTables()` に並べた表の HTML(画面と同じ関数で作る)を `tableToRows` で読み、`js/xlsx.js` の `{ v, s }`(s は見た目の番号)にして上から並べる。**選べる表を足すときは `exportableTables` に1つ足すだけ**。合計の行には `h-total`、過不足のマスには `h-diff`(足りないときは `h-short` も)を付けると、見た目が付く。
 - 過不足は数のまま入れ、Excel の表示形式で ＋5／−12／±0 にしている。列の幅は全部の表で共通(1列目だけ広い)。長い名前を入れる2つ目からの列は、`teacherLoadsTableHtml` のように `colspan` で2マス使う。
 - 「横を1ページに合わせる」設定なので、Excel の決まりで改ページの位置は指定できない(表の途中で2ページ目に続くことがある)。本物の Excel で開けること・A4 たてで2ページになることを確かめた(見本・全部の表)。
+
+### 行事予定アプリと時数の合計を合わせる(2026-12-15 ユーザー「行事予定アプリと数が合うように」)
+
+- 合計 = 教科 + その他・未定・変動(未定) + 授業枠以外の時数(`extraHourEntries`) − 教科授業内に実施する行事(`eventHourEntries`)。「行事」は入れない。もとは `../school-events/index.html` の `renderStats`「必要時数との比較」。**あちらの決まりを変えたら `yearAdjust`・`hoursTableHtml`(`js/hours.js`)も直す。**
+- 読み込むとき `convertEventsFile` が `state.events.extraHours`・`inClassEvents`・`offPeriodDays` に写す。前の版で読み込んだデータには無いので、`extraHours` が無いときは読み込み直しのお知らせを出す(`normalizeState` では補わない。補うとお知らせが出せなくなるため)。
+- 日付がないので予測にだけ入る。変動枠の案(`proposeFlex`)の足りない数も `forecastOf` で同じ数を使う。
+- 見本の行事予定を本物の行事予定アプリの `renderStats` に描かせ、3学年の年間計・過不足が一致することを確かめた。合わなくなる場合(週ごとの変更・空きコマ・休みの日に残った①〜⑥・道徳などの行)は README の「時数」に書いた。
 
 ### 動作確認のしかた
 

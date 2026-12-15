@@ -464,7 +464,7 @@ function proposeFlex(from){
   buildTimetable().classes.forEach(c=>{
     const req = requiredHoursOf(c.grade), b = t.byClass[c.id];
     deficit[c.id] = {};
-    requiredSubjectList().forEach(s=>{ deficit[c.id][s] = req[s] - (b.actual[s]||0) - (b.plan[s]||0); });
+    requiredSubjectList().forEach(s=>{ deficit[c.id][s] = req[s] - forecastOf(b, c.grade, s); });
   });
   const cands = state.subjects.filter(s=>s.name && !FLEX_EXCLUDE.includes(s.name));
   let placed = 0, unplaced = 0;
@@ -511,7 +511,7 @@ ACTIONS.proposeFlex = ()=>{
   const t = tallyHours(from), grades = [...new Set(state.meta.flexSlots.map(x=>x.grade))], short = [];
   buildTimetable().classes.filter(c=>grades.includes(c.grade)).forEach(c=>{
     const req = requiredHoursOf(c.grade), b = t.byClass[c.id];
-    const list = requiredSubjectList().map(s=>[s, req[s] - (b.actual[s]||0) - (b.plan[s]||0)]).filter(x=>x[1]>0).map(x=>requiredShortOf(x[0])+' −'+fmtHours(x[1]));
+    const list = requiredSubjectList().map(s=>[s, req[s] - forecastOf(b, c.grade, s)]).filter(x=>x[1]>0).map(x=>requiredShortOf(x[0])+' −'+fmtHours(x[1]));
     if(list.length) short.push(c.label+': '+list.join('、'));
   });
   alert('変動枠の案を作りました('+r.placed+'コマ)。'+(r.unplaced ? '\n先生の空きがなく、決められなかったコマが '+r.unplaced+'コマあります(「変」のまま残っています。手で入れてください)。' : '')

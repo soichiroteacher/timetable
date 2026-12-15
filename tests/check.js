@@ -98,6 +98,22 @@
       check(HAND, '時数: 基準日より前は実績、その日からは予定', [b.actual, b.plan], [{ 国語:1, 総合:0.5, 特別活動:0.5, 行事:1, 未定:1 }, { 国語:1 }]);
     });
 
+    // 日付のない時数: 総合は教科の行に、教科時数は合計にだけ足す。教科授業内の行事は合計から引く。●は合計に入り、行は入らない
+    withState(small(s=>{
+      s.base.a = { '1-1':'1-1', '1-2':'総/学' };
+      s.events = eventsOf({ [MON]:{ periods:{ g1:['1','2','行','●','',''] } } }, {
+        extraHourEntries:[{ kind:'総合', g1:2, g2:9, note:'夏' }, { kind:'総合', g1:3 }, { kind:'教科時数', g1:1.5 }, {}], eventHourEntries:[{ label:'身体計測', g1:1, g2:7 }, { label:'古い形', hours:2 }] });
+    }), ()=>{
+      const a = yearAdjust(1), t = tallyHours('2026-04-20');
+      check(HAND, '授業枠以外の時数と、教科授業内の行事の読み方', [a.inSubject, a.rows.map(x=>[x.label, x.n])], [{ 総合:5 }, [['授業枠以外の時数(教科時数)',1.5], ['教科授業内に実施する行事',-3]]]);
+      const row = (mode, name)=>{ const el = document.createElement('div'); el.innerHTML = hoursTableHtml(t, mode, 1); const tr = [...el.querySelectorAll('tbody tr')].find(x=>x.cells[0].textContent.startsWith(name)); return tr.cells[mode==='forecast' ? 2 : 1].textContent; };
+      check(HAND, '日付のない時数は予測にだけ入る(総合・合計)', [row('forecast','総合'), row('forecast','合計'), row('actual','総合'), row('actual','合計')], ['5.5', '6.5', '0.5', '3']);
+    });
+    withState(small(s=>{ s.events = eventsOf({ [MON]:{ schoolDay:{ g1:false }, periods:{ g1:['1','','','','',''] } }, '2026-04-14':{ schoolDay:{ g1:false }, periods:{ g1:['行','欠','','','',''] } } }); }), ()=>
+      check(HAND, '休みの日に①〜⑥の授業が残っている日を見つける', state.events.offPeriodDays, [MON]));
+    withState(small(s=>{ s.events = eventsOf({}); delete s.events.extraHours; delete s.events.inClassEvents; }), ()=>
+      check(HAND, '前の版で読み込んだ行事予定: 止まらずに、読み込み直しのお知らせを出す', [yearAdjust(1).rows, hoursNotesHtml(tallyHours('2026-04-20')).includes('読み込み直す')], [[], true]));
+
     // 過不足の書き方・Excel に出す行
     check(HAND, '過不足の書き方', [-12, 5, 0, -0.5, 0.1+0.2-0.3].map(overShortText), ['−12','＋5','±0','−0.5','±0']);
     const box = document.createElement('div'), merges = [];
